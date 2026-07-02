@@ -1,0 +1,1371 @@
+#!/usr/bin/env python3
+"""Generate 12 warm-toned placeholder PNGs (180x240) with pure stdlib.
+Alternates between 'portrait' and 'interior' styles for visual rhythm.
+Replace these files with real photos (keep the filenames) to go live.
+"""
+import zlib, struct, math, os
+
+W, H = 360, 480  # 2x for crispness; displayed at 180x240
+
+def png(path, pixels):
+    # pixels: list of rows, each row list of (r,g,b)
+    raw = bytearray()
+    for row in pixels:
+        raw.append(0)  # filter type 0
+        for (r, g, b) in row:
+            raw += bytes((r, g, b))
+    def chunk(typ, data):
+        c = struct.pack(">I", len(data)) + typ + data
+        return c + struct.pack(">I", zlib.crc32(typ + data) & 0xffffffff)
+    sig = b"\x89PNG\r\n\x1a\n"
+    ihdr = struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0)
+    idat = zlib.compress(bytes(raw), 9)
+    with open(path, "wb") as f:
+        f.write(sig + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b""))
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+def mix(c1, c2, t):
+    return tuple(int(round(lerp(c1[i], c2[i], t))) for i in range(3))
+
+def clamp(v):
+    return max(0, min(255, int(round(v))))
+
+# Warm, muted palettes that sit nicely on the #F5F1EC background.
+PORTRAIT_PALETTES = [
+    ((196, 170, 150), (120, 96, 84)),   # warm taupe
+    ((210, 188, 170), (138, 110, 96)),  # sand to umber
+    ((182, 158, 150), (96, 80, 84)),    # dusty rose to plum
+    ((205, 180, 158), (110, 92, 78)),   # latte
+    ((188, 176, 162), (104, 96, 92)),   # stone
+    ((200, 174, 158), (128, 100, 90)),  # clay
+]
+INTERIOR_PALETTES = [
+    ((222, 214, 202), (170, 158, 142)), # plaster
+    ((214, 206, 196), (150, 140, 128)), # linen
+    ((228, 220, 208), (182, 168, 150)), # bone
+    ((210, 204, 198), (158, 150, 140)), # concrete
+    ((224, 212, 196), (176, 160, 140)), # oat
+    ((218, 210, 200), (164, 154, 142)), # ash
+]
+
+def gen_portrait(idx, pal):
+    top, bottom = pal
+    rows = []
+    cx, cy = W * 0.5, H * 0.46
+    for y in range(H):
+        t = y / (H - 1)
+        base = mix(top, bottom, t)
+        row = []
+        for x in range(W):
+            # soft vignette
+            dx, dy = (x - cx) / W, (y - cy) / H
+            d = math.sqrt(dx * dx + dy * dy)
+            vig = 1.0 - min(0.32, d * 0.5)
+            # gentle radial 'figure' glow, slightly off-center
+            fg = math.exp(-((dx * 2.2) ** 2 + (dy * 1.6) ** 2) * 3.0)
+            r = base[0] * vig + 26 * fg
+            g = base[1] * vig + 20 * fg
+            b = base[2] * vig + 16 * fg
+            row.append((clamp(r), clamp(g), clamp(b)))
+        rows.append(row)
+    return rows
+
+def gen_interior(idx, pal):
+    light, dark = pal
+    rows = []
+    # a diagonal 'wall/floor' split for spatial feel
+    split = 0.62
+    for y in range(H):
+        ty = y / (H - 1)
+        row = []
+        for x in range(W):
+            tx = x / (W - 1)
+            # diagonal light falloff (window light from upper-left)
+            light_t = (tx * 0.5 + ty * 0.5)
+            if ty < split + (tx - 0.5) * 0.12:
+                base = mix(light, dark, light_t * 0.7)
+            else:
+                # floor: a touch darker and warmer
+                fl = mix(mix(light, dark, 0.55), dark, (ty - split) * 1.4)
+                base = fl
+            # subtle soft shadow band
+            shade = 1.0 - 0.10 * math.exp(-((tx - 0.78) ** 2) * 30)
+            r, g, b = (base[0] * shade, base[1] * shade, base[2] * shade)
+            # faint vertical 'doorway' accent
+            if 0.40 < tx < 0.52 and ty < split:
+                glow = 18 * (1 - ty)
+                r += glow; g += glow * 0.92; b += glow * 0.8
+            row.append((clamp(r), clamp(g), clamp(b)))
+        rows.append(row)
+    return rows
+
+os.makedirs(os.path.join(os.path.dirname(__file__), "images"), exist_ok=True)
+for i in range(12):
+    is_portrait = (i % 2 == 0)
+    pal_idx = i // 2
+    if is_portrait:
+        rows = gen_portrait(i, PORTRAIT_PALETTES[pal_idx % len(PORTRAIT_PALETTES)])
+    else:
+        rows = gen_interior(i, INTERIOR_PALETTES[pal_idx % len(INTERIOR_PALETTES)])
+    path = os.path.join(os.path.dirname(__file__), "images", f"img-{i+1:02d}.png")
+    png(path, rows)
+    print("wrote", path)
+print("done")
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Support Parents</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Tenor+Sans&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #F5F1EC;
+    --nav-text: #404040;
+    --divider: #D9D9D9;
+    --logo: #1E1B18;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #ffffff; /* fades to --bg on load */
+    font-family: 'Tenor Sans', serif;
+  }
+
+  body {
+    background: var(--bg);
+    opacity: 0;
+    animation: pageFade 0.8s ease forwards;
+  }
+  @keyframes pageFade { to { opacity: 1; } }
+
+  /* Header backdrop: keeps orbiting cards from covering the nav by softly
+     dissolving them into the background as they drift into the nav zone. */
+  .nav-backdrop {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 132px;
+    z-index: 50;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      var(--bg) 0%,
+      var(--bg) 58%,
+      rgba(245, 241, 236, 0) 100%
+    );
+  }
+
+  /* ---------- Navigation ---------- */
+  .nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1s ease;
+  }
+  .nav.show { opacity: 1; }
+
+  .nav__inner {
+    width: 100%;
+    padding: 34px 48px 0;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+  }
+
+  .nav__group {
+    display: flex;
+    gap: 56px;
+  }
+  .nav__group--left { justify-content: flex-start; }
+  .nav__group--right { justify-content: flex-end; }
+
+  .nav__link, .nav__brand {
+    font-family: 'Tenor Sans', serif;
+    color: var(--nav-text);
+    text-transform: uppercase;
+    letter-spacing: 0.25em;
+    font-size: 0.82rem;
+    text-decoration: none;
+    pointer-events: auto;
+    background: none;
+    border: none;
+    cursor: pointer;
+    line-height: 1;
+    transition: opacity 0.3s ease;
+  }
+  .nav__link:hover { opacity: 0.55; }
+
+  .nav__brand {
+    font-size: 1rem;
+    letter-spacing: 0.32em;
+    text-align: center;
+    padding-left: 0.32em; /* optical centering for tracking */
+  }
+
+  /* Hairline divider spanning the full nav width (matching side padding) */
+  .nav__divider-wrap {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1s ease;
+  }
+  .nav__divider-wrap.show { opacity: 1; }
+  .nav__divider-inner {
+    width: 100%;
+    padding: 0 48px;
+    margin-top: 76px;
+  }
+  .nav__divider {
+    height: 1px;
+    background: var(--divider);
+    width: 100%;
+  }
+
+  /* ---------- Canvas ---------- */
+  #scene {
+    position: fixed;
+    inset: 0;
+    display: block;
+    cursor: grab;
+    touch-action: none;
+  }
+  #scene.dragging { cursor: grabbing; }
+
+  @media (max-width: 720px) {
+    .nav__inner { padding: 22px 24px 0; }
+    .nav__group { gap: 26px; }
+    .nav__link, .nav__brand { font-size: 0.66rem; letter-spacing: 0.2em; }
+    .nav__divider-inner { padding: 0 24px; margin-top: 58px; }
+    .nav-backdrop { height: 104px; }
+  }
+
+  /* ===========================================================
+     Project detail page (added; hero behavior untouched)
+     Layout values (--proj-*) are measured from the nav at open time.
+     =========================================================== */
+  .project {
+    position: fixed;
+    inset: 0;
+    z-index: 60;          /* above canvas (0) / backdrop (50), below nav (100) */
+    pointer-events: none; /* only its interactive children catch events */
+    display: none;
+  }
+  .project.is-open { display: block; }
+
+  .project__text {
+    position: fixed;
+    left: var(--proj-left, 48px);
+    top: var(--proj-top, 125px);
+    bottom: var(--proj-bottom, 48px);
+    width: var(--proj-col-w, 42vw);
+    max-width: 560px;
+    pointer-events: auto;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .project__text::-webkit-scrollbar { display: none; }
+
+  .project__title {
+    font-family: 'Tenor Sans', serif;
+    font-weight: 400;
+    letter-spacing: normal;             /* normal tracking for the title */
+    font-size: clamp(2.4rem, 3.6vw, 3.4rem);
+    line-height: 1.04;
+    color: var(--logo);                 /* #1E1B18 */
+  }
+
+  .project__lower {
+    margin-top: 2.5rem;
+    padding-bottom: 2rem;
+  }
+
+  .project__eyebrow {
+    font-family: 'Tenor Sans', serif;
+    text-transform: uppercase;
+    letter-spacing: 0.25em;
+    font-size: 0.8rem;
+    color: var(--logo);                 /* #1E1B18 */
+    white-space: pre-line;
+  }
+
+  .project__para {
+    font-family: 'Tenor Sans', serif;
+    letter-spacing: normal;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: var(--nav-text);             /* #404040 */
+    max-width: 440px;
+    white-space: pre-line;
+  }
+  .project__para--1 { margin-top: 1rem; } /* small gap below the eyebrow */
+  .project__para--2 { margin-top: 1rem; } /* standard paragraph gap */
+
+  /* Subtle return control */
+  .project__back {
+    position: fixed;
+    left: var(--proj-left, 48px);
+    bottom: var(--proj-bottom, 48px);
+    font-family: 'Tenor Sans', serif;
+    text-transform: uppercase;
+    letter-spacing: 0.25em;
+    font-size: 0.72rem;
+    color: var(--nav-text);
+    background: none;
+    border: none;
+    cursor: pointer;
+    pointer-events: auto;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  .project.is-open .project__back { opacity: 0.6; transition-delay: 0.7s; }
+  .project__back:hover { opacity: 1; }
+
+  /* --- Staggered text reveal (fade + slide-up) --- */
+  .project__title,
+  .project__eyebrow,
+  .project__para {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+  .project.in .project__title  { opacity: 1; transform: none; transition-delay: 0s;    }
+  .project.in .project__eyebrow{ opacity: 1; transform: none; transition-delay: 0.15s; }
+  .project.in .project__para--1{ opacity: 1; transform: none; transition-delay: 0.30s; }
+  .project.in .project__para--2{ opacity: 1; transform: none; transition-delay: 0.45s; }
+
+  /* Reverse stagger out (bottom → top), ~0.4s total */
+  .project.out .project__para--2 { opacity: 0; transform: translateY(20px); transition: opacity 0.25s ease, transform 0.25s ease; transition-delay: 0s;    }
+  .project.out .project__para--1 { opacity: 0; transform: translateY(20px); transition: opacity 0.25s ease, transform 0.25s ease; transition-delay: 0.05s; }
+  .project.out .project__eyebrow { opacity: 0; transform: translateY(20px); transition: opacity 0.25s ease, transform 0.25s ease; transition-delay: 0.10s; }
+  .project.out .project__title   { opacity: 0; transform: translateY(20px); transition: opacity 0.25s ease, transform 0.25s ease; transition-delay: 0.15s; }
+  .project.out .project__back    { opacity: 0; transition-delay: 0s; }
+
+  /* The image flyer: animates from sphere card to the right column */
+  .flyer {
+    position: fixed;
+    z-index: 60;
+    display: block;
+    object-fit: fill;          /* matches the WebGL card during flight */
+    background: var(--bg);
+    pointer-events: none;
+    will-change: left, top, width, height;
+  }
+  .flyer[hidden] { display: none; }
+
+  @media (max-width: 720px) {
+    .project__text { max-width: none; }
+  }
+
+  /* ============================================================
+     Mobile navigation elements (hidden on desktop)
+     ============================================================ */
+  .nav__mobile {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 28px 24px 0;
+    pointer-events: auto;
+  }
+
+  .nav__mobile-brand {
+    font-family: 'Tenor Sans', serif;
+    color: var(--nav-text);
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: 0.85rem;
+    line-height: 1;
+  }
+
+  .nav__hamburger {
+    background: none;
+    border: none;
+    cursor: pointer;
+    pointer-events: auto;
+    padding: 4px 0 4px 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    align-items: flex-end;
+  }
+
+  .nav__hamburger-line {
+    display: block;
+    height: 1.5px;
+    background: var(--nav-text);
+    transition: transform 0.3s ease, opacity 0.3s ease, width 0.3s ease;
+    transform-origin: center;
+  }
+  .nav__hamburger-line:nth-child(1) { width: 22px; }
+  .nav__hamburger-line:nth-child(2) { width: 15px; }
+  .nav__hamburger-line:nth-child(3) { width: 22px; }
+
+  .nav__hamburger.is-open .nav__hamburger-line:nth-child(1) {
+    transform: translateY(6.5px) rotate(45deg);
+    width: 22px;
+  }
+  .nav__hamburger.is-open .nav__hamburger-line:nth-child(2) {
+    opacity: 0; width: 0;
+  }
+  .nav__hamburger.is-open .nav__hamburger-line:nth-child(3) {
+    transform: translateY(-6.5px) rotate(-45deg);
+    width: 22px;
+  }
+
+  /* ============================================================
+     Full-screen mobile menu overlay
+     ============================================================ */
+  .mobile-menu {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(100%);
+    transition: transform 0.4s cubic-bezier(0.65, 0, 0.35, 1),
+                opacity 0.3s ease;
+  }
+  .mobile-menu.is-open {
+    pointer-events: auto;
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  .mobile-menu__nav {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2.75rem;
+  }
+
+  .mobile-menu__link {
+    font-family: 'Tenor Sans', serif;
+    color: var(--nav-text);
+    text-transform: uppercase;
+    letter-spacing: 0.25em;
+    font-size: 1.6rem;
+    background: none;
+    border: none;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+    line-height: 1;
+  }
+  .mobile-menu__link:hover { opacity: 0.55; }
+
+  /* ============================================================
+     Mobile back arrow (inside project section, mobile only)
+     ============================================================ */
+  #projBackArrow {
+    display: none; /* hidden on desktop/tablet */
+    position: fixed;
+    top: 24px;
+    left: 24px;
+    z-index: 110;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: 'Tenor Sans', serif;
+    color: var(--nav-text);
+    font-size: 1.4rem;
+    line-height: 1;
+    pointer-events: auto;
+    padding: 4px 8px 4px 0;
+    opacity: 0.65;
+  }
+  #projBackArrow:hover { opacity: 1; }
+
+  /* ============================================================
+     Tablet: 768px – 1023px
+     ============================================================ */
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .nav__inner { padding: 30px 36px 0; }
+    .nav__group { gap: 36px; }
+    .nav__divider-inner { padding: 0 36px; margin-top: 70px; }
+    .nav-backdrop { height: 118px; }
+  }
+
+  /* ============================================================
+     Mobile: < 768px
+     ============================================================ */
+  @media (max-width: 767px) {
+    /* Switch to mobile nav */
+    .nav__inner { display: none; }
+    .nav__mobile { display: flex; }
+    .nav__divider-inner { padding: 0 24px; margin-top: 72px; }
+    .nav-backdrop { height: 112px; }
+
+    /* Mobile project page — single-column scrollable layout */
+    .project.is-open {
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      pointer-events: auto;
+      /* padding-top creates visible space under the fixed image */
+      padding-top: calc(var(--proj-top, 80px) + var(--proj-img-h, 55vh) + 2rem);
+      padding-left: var(--proj-left, 24px);
+      padding-right: var(--proj-left, 24px);
+      padding-bottom: 3rem;
+    }
+
+    /* Override fixed positioning so text flows naturally inside the scroll area */
+    .project__text {
+      position: static !important;
+      left: auto; top: auto; bottom: auto; width: 100%; max-width: none;
+    }
+    .project__title {
+      font-size: clamp(2rem, 8vw, 2.5rem);
+    }
+    .project__lower {
+      position: static !important;
+      top: auto;
+      margin-top: 2.5rem;
+    }
+    .project__para { max-width: none; }
+    .project__back { display: none; }
+
+    /* Mobile back arrow visible */
+    #projBackArrow { display: block; }
+  }
+</style>
+</head>
+<body>
+  <div class="nav-backdrop"></div>
+  <nav class="nav" id="nav" aria-label="Primary">
+    <!-- Desktop / tablet layout -->
+    <div class="nav__inner">
+      <div class="nav__group nav__group--left">
+        <button class="nav__link" id="navIndex">Index</button>
+        <button class="nav__link">Journal</button>
+      </div>
+      <div class="nav__brand">Support Parents</div>
+      <div class="nav__group nav__group--right">
+        <button class="nav__link">Info</button>
+        <button class="nav__link" id="navContact">Contact</button>
+      </div>
+    </div>
+    <!-- Mobile layout: brand left, hamburger right -->
+    <div class="nav__mobile">
+      <span class="nav__mobile-brand">Support Parents</span>
+      <button class="nav__hamburger" id="hamburgerBtn" aria-label="Open menu" aria-expanded="false">
+        <span class="nav__hamburger-line"></span>
+        <span class="nav__hamburger-line"></span>
+        <span class="nav__hamburger-line"></span>
+      </button>
+    </div>
+  </nav>
+  <div class="nav__divider-wrap" id="dividerWrap">
+    <div class="nav__divider-inner"><div class="nav__divider"></div></div>
+  </div>
+
+  <!-- Full-screen mobile menu (z-index 200, slides from right) -->
+  <div class="mobile-menu" id="mobileMenu" aria-hidden="true">
+    <nav class="mobile-menu__nav" aria-label="Mobile">
+      <button class="mobile-menu__link" id="mobileNavIndex">Index</button>
+      <button class="mobile-menu__link">Journal</button>
+      <button class="mobile-menu__link">Info</button>
+      <button class="mobile-menu__link" id="mobileNavContact">Contact</button>
+    </nav>
+  </div>
+
+  <canvas id="scene"></canvas>
+
+  <!-- ===== Project detail page (left text column; image is the #flyer) ===== -->
+  <section id="project" class="project" aria-hidden="true">
+    <div class="project__text">
+      <h1 class="project__title" id="projTitle">The Merge</h1>
+      <div class="project__lower">
+        <p class="project__eyebrow" id="projEyebrow">The Concept</p>
+        <p class="project__para project__para--1" id="projPara1">A quiet study in texture and light, captured across the rural estates of southern France.</p>
+        <p class="project__para project__para--2" id="projPara2">Shot over three weeks during late autumn, the warm natural palette and soft directional light give each frame a sense of stillness.</p>
+      </div>
+    </div>
+    <button class="project__back" id="projBack" aria-label="Back to index">Close</button>
+  </section>
+  <!-- Mobile-only back arrow (shown during project view on mobile) -->
+  <button id="projBackArrow" aria-label="Back" hidden>←</button>
+
+  <img id="flyer" class="flyer" alt="" hidden />
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+/* =========================================================
+   Config / design tokens
+   ========================================================= */
+const BG = 0xF5F1EC;
+const LOGO_COLOR = '#1E1B18';
+
+const CARD_W = 180;
+const CARD_H = 240;
+const CARD_PAD = 60;             // texture padding so the shadow can render
+const SHADOW_IDLE = { blur: 20, dy: 4,  alpha: 0.08 };
+const SHADOW_HOVER = { blur: 40, dy: 12, alpha: 0.15 };
+
+const NUM = 12;
+const IMG = i => `images/img-${String(i + 1).padStart(2, '0')}.jpg`;
+
+// Each image maps to a project (evocative placeholder names).
+const PROJECT_DATA = [
+  {
+    title: `Lebaran Kurban Para Guru`,
+    eyebrow: `Idul Adha Sederhana`,
+    para1: `Selepas ujian sekolah, perayaan Idul Adha dan pelaksanaan Qurban serta pembagian hadiah-hadiah Lebaran untuk anak-anak Ahbab Gaza, giliran para guru beristirahat.`,
+    para2: `"Hanya Allah yang tahu betapa butuhnya kami beristirahat," ujar Anise (Bu Guru) Ghadeer Ahl, kepala Madrasah kita yang membawahi tujuh guru lainnya. Maka dua hari lalu mereka pergi ke sebuah restoran untuk makan siang bersama, ditutup dengan makan manisan khas Palestina dan minum kopi.`,
+  },
+  {
+    title: `Menjahit Luka Menjadi Kata`,
+    eyebrow: `Maryam Salamah, 14 tahun`,
+    para1: `"Hina La Yarāni Aḥad" (Ketika Tak Seorang Pun Melihatku).\n\nAku bukanlah suara di tengah kebisingan, dan bukan pula sekadar gema. Aku bukan bintang yang dihitung ketika malam mulai tiba.\n\nAku hanya sebuah gagasan yang pemalu, melintas di hati mereka, namun tak pernah dituliskan, tak pernah diceritakan, dan tak pernah benar-benar terlihat.\n\nKusembunyikan lukaku di balik senyum sabar, seolah-olah aku tak pernah kalah dan tak pernah patah.`,
+    para2: `Aku berjalan di jalan yang panjang, sementara kesendirian menjadi sahabatku, dan kesabaran adalah bekal yang kusimpan.\n\nJika mereka bertanya, 'Siapakah dirimu?'\n\nAku akan menjawab, 'Aku adalah kisahku sendiri; aku adalah seseorang yang akan tumbuh menjadi besar ketika waktunya tiba.'`,
+  },
+  {
+    title: `Hari Tawanan Palestina`,
+    eyebrow: `Anak Gaza Bersuara`,
+    para1: `Di Hari Tawanan Palestina, anak-anak TPA Al-Aman mengangkat doa untuk mereka yang telah lama dipisahkan dari langit rumah dan pelukan keluarga. Mereka juga menyuarakan penolakan terhadap kebijakan baru penjajah yang menjatuhkan hukuman mati bagi tahanan Palestina yang telah menjalani hukuman seumur hidup. Seolah penjara belum cukup, kini nyawa pun hendak dirampas.`,
+    para2: `Anak-anak itu mungkin belum memahami seluruh rumitnya politik. Tetapi mereka mengerti satu hal: kezaliman tak pernah pantas dirayakan, dan kebebasan selalu layak diperjuangkan. Maka dari bibir-bibir kecil yang dibesarkan oleh Al-Qur’an, terbanglah doa agar Allah membebaskan yang terbelenggu, menguatkan yang ditinggalkan, dan menghadirkan hari ketika keadilan tak lagi menjadi sekadar harapan.`,
+  },
+  {
+    title: `Madrasah Tanpa Deadline Pendaftaran`,
+    eyebrow: `Ahbab’ Gaza`,
+    para1: `Beroperasi di kawasan Tel al-Hawa, di bagian tengah Jalur Gaza. Kawasan ini hanya berjarak sekitar 7-8 km dari pos militer dan kibbutz Zionis Yahudi Nahal Oz. Meskipun dekat, ada pagar berduri dan tembok beton yang memisahkan kedua kawasan Palestina ini.`,
+    para2: `Delapan guru, termasuk Bu Ghadeer, mengajar di dua lokasi:\n- Di ruangan bangunan yang dijadikan kelas di pengungsian Balqis al-Yaman. Ada 60 anak belajar di sini.\n- Di sekitar tenda-tenda pengungsian di kampung Al-Sabra. Ada 70 anak menjadi santri, plus 30 wanita berusia 18 tahun ke atas yang belajar Al-Qur’an dan ilmu lainnya, seperti sirah Nabawiyyah.`,
+  },
+  {
+    title: `Berbagi Hadiah Sederhana, Menghadirkan Senyum Mereka`,
+    eyebrow: `Idul Adha di Ahbab Gaza`,
+    para1: `Di Ahbab Gaza, Idul Adha disambut dengan cara yang sederhana. Anak-anak berkumpul, bermain bersama, menerima bingkisan makanan ringan dan hadiah kecil yang menghadirkan senyum di wajah-wajah yang telah lama akrab dengan kehilangan.`,
+    para2: `Barangkali yang dibagikan tak seberapa nilainya di mata dunia. Namun di hati mereka, perhatian sekecil apa pun adalah tanda bahwa mereka belum dilupakan. Dan sering kali, kebahagiaan bukan lahir dari banyaknya yang dimiliki, melainkan dari hadirnya kasih sayang yang Allah titipkan melalui sesama.`,
+  },
+  {
+    title: `Penghargaan Hafalan Surat An-Nur`,
+    eyebrow: `Menguatkan hafalan, mengeratkan ukhuwah para ibu`,
+    para1: `Melalui Program Support Parents, para ibu wali santri ma’had di Dar’a juga terus bertumbuh bersama Al-Qur’an. Dalam kegiatan ini, mereka berkumpul untuk menerima penghargaan atas partisipasi dalam lomba hafalan Surat An-Nur, sebagai bentuk apresiasi atas semangat menjaga Kalamullah di tengah berbagai ujian kehidupan.`,
+    para2: `Bukan sekadar sebuah perlombaan, tetapi majelis yang menguatkan iman, mempererat persaudaraan, dan saling mengingatkan bahwa Al-Qur’an akan selalu menjadi cahaya bagi hati yang ingin tetap teguh di jalan-Nya.`,
+  },
+  {
+    title: `Piknik Musim Semi`,
+    eyebrow: `Penyerahan Ijazah bagi Para Penghafal Cilik`,
+    para1: `Memanfaatkan udara musim semi yang sejuk, anak-anak diajak keluar untuk berekreasi sederhana — duduk bersama dan menikmati manisan, camilan khas, dalam suasana yang hangat. Kegiatan belajar tetap berjalan, kini dengan jeda yang menyegarkan.`,
+    para2: `Bulan ini menjadi istimewa karena beberapa anak berhasil menyelesaikan hafalan Juz 30 dengan baik. Mereka menerima ijazah sebagai pengakuan atas pencapaian tersebut, dalam acara sederhana yang penuh kebanggaan.`,
+  },
+  {
+    title: `Ma’had Al Farouq — Belajar dan Rekreasi`,
+    eyebrow: `Kunjungan ke Wahana Bermain Sederhana`,
+    para1: `Anak-anak yang belajar di Ma’had Al Farouq, selain mengikuti kegiatan belajar rutin, bulan ini berkesempatan mengunjungi sebuah theme park sederhana. Bagi anak-anak yang tumbuh di Suriah pasca-konflik, kesempatan bermain seperti ini bukan hal yang mudah didapat.`,
+    para2: `Maka kunjungan singkat itu bukan sekadar hiburan. Ia adalah bagian dari menjaga keseimbangan tumbuh kembang mereka — bahwa masa kecil tidak hanya diisi pelajaran, tetapi juga ruang untuk tertawa dan beristirahat. Dukungan Support Parents memungkinkan keduanya berjalan beriringan.`,
+  },
+  {
+    title: `Wisuda Tahfizh Santriwati TPA Al-Aman`,
+    eyebrow: `Ghazal Baha’ Ahmad Zanun, 14 tahun\nJannat Yahya Al-Namas, 15 tahun`,
+    para1: `Di antara tenda-tenda pengungsian dan puing-puing kehancuran, TPA Al-Aman menggelar wisuda tahfizh yang tak terlupakan — merayakan dua santriwati yang telah menuntaskan hafalan Al-Qur’an 30 juz.`,
+    para2: `Acara berlangsung penuh haru. Kedua hafizah membacakan ayat terakhir Al-Qur’an, lalu bersujud syukur, lalu merangkul para ustadzah yang telah mendampingi perjalanan hafalan mereka ayat demi ayat. Sebagai bentuk penghormatan kepada sang ibu, keduanya memakaikan mahkota kebanggaan di kepala ibunda masing-masing — momen yang membuat air mata jatuh sebelum kata-kata terucap.`,
+  },
+  {
+    title: `Anak TPA Al-Aman Membangun Miniatur Ka’bah`,
+    eyebrow: `Membangun Ka’bah dari kardus-kardus bekas, kain-kain sisa dari rumah yang telah runtuh`,
+    para1: `Di malam Idul Adha, takbir bergema lirih dari tenda-tenda sederhana. Seakan langit yang gelap itu sedang mereka ketuk perlahan dengan kalimat Allahu Akbar. Lalu pagi harinya, mereka berdiri dalam shalat Ied di atas tanah yang belum selesai dilukai perang.`,
+    para2: `Dan lihatlah, anak-anak itu mendekat ke miniatur Ka’bah dengan mata berbinar; seolah ingin berkata bahwa meski kaki mereka belum sampai ke sana, cinta mereka telah lebih dahulu menetap di sekeliling rumah Allah.\n\nBeginilah iman bekerja; ia membuat manusia tetap mampu bermimpi bahkan saat dunia berkali-kali berusaha mematahkannya.`,
+  },
+  {
+    title: `Madrasah Sahabat Al-Aqsha di Bayanoun, Afrin`,
+    eyebrow: `Karena Cita-cita…`,
+    para1: `"Saya seorang guru. Cita-cita saya adalah mengajar di mana pun saya berada," ujar Ustadzah Zaynab.`,
+    para2: `Ini beberapa murid Anise (Bu Guru) Zaynab — beberapa di antaranya yatim korban perang, satu di antaranya masih mengalami lumpuh sampai sekarang.\n\nTerima kasih Support Parents!`,
+  },
+  {
+    title: `Rindu di Tengah Perang`,
+    eyebrow: `Seorang guru Ahbab Gaza, seorang ibu, dan doa yang tak pernah putus`,
+    para1: `Bu Ilham Murtaja, guru Ahbab Gaza, kehilangan rumahnya, berkali-kali mengungsi, dan akhirnya harus berpisah dengan putra semata wayangnya yang dievakuasi ke Mesir demi keselamatan. Sementara ia memilih tetap bertahan di Gaza bersama suaminya.`,
+    para2: `Hari ini, yang paling ia rindukan bukan rumah yang telah hancur, melainkan pelukan anaknya. Di tengah perang yang belum usai, ia hanya memohon satu hal: semoga Allah mempertemukan mereka kembali dalam kedamaian.`,
+  },
+];
+
+const IDLE_YAW_SPEED = (Math.PI * 2) / 50;   // one revolution / 50s
+const BOB_AMP = 6;
+const BOB_PERIOD = 4;                          // seconds
+const TILT_CLAMP = THREE.MathUtils.degToRad(25);
+const HOVER_SCALE = 1.15;
+const HOVER_FWD = 40;
+
+// Depth cues: front cards (toward camera) are larger and fully opaque,
+// back cards are smaller and more transparent.
+const DEPTH_SCALE_MIN = 0.78;    // back of the sphere
+const DEPTH_SCALE_MAX = 1.20;    // front of the sphere
+const DEPTH_OPACITY_MIN = 0.40;  // back of the sphere (front reaches 1.0)
+
+/* =========================================================
+   Renderer / scene / camera
+   ========================================================= */
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+const scene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(45, 1, 1, 100000);
+const FOV_TAN = Math.tan(THREE.MathUtils.degToRad(45 / 2));
+
+let VW = 0, VH = 0, sphereR = 0;
+let logoMesh = null;
+
+const isMobile = () => VW < 768;
+const isTablet = () => VW >= 768 && VW < 1024;
+
+function layout() {
+  VW = window.innerWidth;
+  VH = window.innerHeight;
+  renderer.setSize(VW, VH);
+  camera.aspect = VW / VH;
+  // Place the camera so 1 world unit ≈ 1 CSS pixel at the z = 0 plane.
+  camera.position.set(0, 0, VH / (2 * FOV_TAN));
+  camera.lookAt(0, 0, 0);
+  camera.updateProjectionMatrix();
+  // Mobile: larger radius relative to viewport width so cards bleed nicely.
+  // Tablet: slightly larger than desktop. Desktop: 38% of min-dimension.
+  sphereR = isMobile()
+    ? 0.48 * VW
+    : isTablet()
+      ? 0.40 * Math.min(VW, VH)
+      : 0.38 * Math.min(VW, VH);
+  if (logoMesh) logoMesh.scale.setScalar(logoScale());
+}
+
+// Scale the two-line logo canvas (1400×640 units) to fit the viewport.
+function logoScale() {
+  return Math.min(VW, VH) * (isMobile() ? 0.00042 : 0.00055);
+}
+
+// On mobile, render cards at 140×187 (≈ 140/180 of the 180×240 texture geometry).
+const MOB_CARD_SCALE = 140 / 180;
+function cardScaleFactor() { return isMobile() ? MOB_CARD_SCALE : 1; }
+
+// Axis tilt for mobile: rotate the spin axis 75° so the orbit sweeps vertically.
+const MOBILE_AXIS_TILT = THREE.MathUtils.degToRad(75);
+layout();
+window.addEventListener('resize', layout);
+
+/* =========================================================
+   Fibonacci-spiral distribution on the unit sphere
+   ========================================================= */
+function fibonacciSphere(n) {
+  const pts = [];
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (i / (n - 1)) * 2;       // 1 → -1
+    const r = Math.sqrt(1 - y * y);
+    const theta = golden * i;
+    pts.push(new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r));
+  }
+  return pts;
+}
+const basePoints = fibonacciSphere(NUM);
+
+/* =========================================================
+   Bake a card texture (photo + soft drop shadow) onto a canvas
+   ========================================================= */
+function makeCardTexture(image, shadow) {
+  const dpr = Math.min(window.devicePixelRatio, 2);
+  const w = CARD_W + CARD_PAD * 2;
+  const h = CARD_H + CARD_PAD * 2;
+  const cv = document.createElement('canvas');
+  cv.width = w * dpr;
+  cv.height = h * dpr;
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const x = CARD_PAD, y = CARD_PAD;
+
+  // Shadow cast by an opaque rectangle.
+  ctx.save();
+  ctx.shadowColor = `rgba(42, 37, 32, ${shadow.alpha})`;
+  ctx.shadowBlur = shadow.blur;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = shadow.dy;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x, y, CARD_W, CARD_H);
+  ctx.restore();
+
+  // Photo on top of the (now shadowed) rectangle.
+  ctx.drawImage(image, x, y, CARD_W, CARD_H);
+
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/* =========================================================
+   Center logo as a camera-facing 3D plane (depth-sorted)
+   ========================================================= */
+function makeLogoMesh() {
+  const dpr = Math.min(window.devicePixelRatio, 2);
+  const cw = 1400, canH = 640;
+  const cv = document.createElement('canvas');
+  cv.width = cw * dpr; cv.height = canH * dpr;
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, cw, canH);
+  const fontPx = 210;
+  ctx.fillStyle = LOGO_COLOR;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `${fontPx}px 'Tenor Sans', serif`;
+  const tracking = fontPx * 0.18;
+
+  function drawWord(word, y) {
+    let total = 0;
+    const ws = [...word].map(c => { const w = ctx.measureText(c).width; total += w + tracking; return w; });
+    total -= tracking;
+    let x = cw / 2 - total / 2;
+    for (let i = 0; i < word.length; i++) {
+      ctx.fillText(word[i], x + ws[i] / 2, y);
+      x += ws[i] + tracking;
+    }
+  }
+
+  drawWord('SUPPORT', canH * 0.30);
+  drawWord('PARENTS', canH * 0.70);
+
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 });
+  const geo = new THREE.PlaneGeometry(cw, canH);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(0, 0, 0);
+  mesh.renderOrder = 0;
+  mesh.userData.isLogo = true;
+  mesh.scale.setScalar(logoScale());
+  return mesh;
+}
+
+/* =========================================================
+   Build cards
+   ========================================================= */
+const loader = new THREE.ImageLoader();
+loader.crossOrigin = 'anonymous';
+const cards = [];
+const planeGeo = new THREE.PlaneGeometry(CARD_W + CARD_PAD * 2, CARD_H + CARD_PAD * 2);
+
+function loadImage(src) {
+  return new Promise((res, rej) => loader.load(src, res, undefined, rej));
+}
+
+async function build() {
+  // Wait for the font so logo + nav share the same face.
+  if (document.fonts && document.fonts.ready) {
+    try { await document.fonts.load("210px 'Tenor Sans'"); await document.fonts.ready; } catch (e) {}
+  }
+
+  const images = await Promise.all(
+    Array.from({ length: NUM }, (_, i) => loadImage(IMG(i)).catch(() => null))
+  );
+
+  images.forEach((img, i) => {
+    const idleTex = img ? makeCardTexture(img, SHADOW_IDLE) : null;
+    const hoverTex = img ? makeCardTexture(img, SHADOW_HOVER) : null;
+    const mat = new THREE.MeshBasicMaterial({
+      map: idleTex, transparent: true, depthWrite: false, opacity: 0,
+    });
+    const mesh = new THREE.Mesh(planeGeo, mat);
+    // Same renderOrder as the logo so transparent objects sort purely by
+    // camera distance — this is what places the logo at its true center depth.
+    mesh.renderOrder = 0;
+    scene.add(mesh);
+    cards.push({
+      mesh, mat, idleTex, hoverTex,
+      base: basePoints[i].clone(),
+      bobPhase: Math.random() * Math.PI * 2,
+      // animation state
+      pos: new THREE.Vector3(),
+      scale: 1,
+      hovered: false,
+      held: new THREE.Vector3(),    // frozen orbital position while hovered
+      // loading
+      appearStart: i * 0.12,        // stagger in spiral order
+      appeared: false,
+    });
+  });
+
+  logoMesh = makeLogoMesh();
+  scene.add(logoMesh);
+
+  startTime = performance.now() / 1000;
+  requestAnimationFrame(tick);
+
+  // Nav + logo fade in after the first few cards have bloomed.
+  setTimeout(() => {
+    document.getElementById('nav').classList.add('show');
+    document.getElementById('dividerWrap').classList.add('show');
+  }, 650);
+}
+
+/* =========================================================
+   Interaction: drag to rotate, momentum, hover
+   ========================================================= */
+let yaw = 0;
+let tilt = 0;
+let yawVel = IDLE_YAW_SPEED;     // current angular velocity (rad/s)
+let dragging = false;
+let returning = false;           // easing tilt back after release
+let lastX = 0, lastY = 0;
+let lastMoveTime = 0;
+let pointerDX = 0;               // last horizontal delta (for fling)
+
+const rig = new THREE.Object3D();
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2(-2, -2);
+let hoverCandidate = null;
+
+let downX = 0, downY = 0;        // pointer-down position (to distinguish click vs drag)
+function onDown(e) {
+  if (view.mode !== 'sphere') return;   // no sphere interaction while a project is open
+  dragging = true;
+  returning = false;
+  canvas.classList.add('dragging');
+  lastX = e.clientX; lastY = e.clientY;
+  downX = e.clientX; downY = e.clientY;
+  lastMoveTime = performance.now();
+  pointerDX = 0;
+}
+function onMove(e) {
+  // track pointer for hover raycast
+  pointerNDC.x = (e.clientX / VW) * 2 - 1;
+  pointerNDC.y = -(e.clientY / VH) * 2 + 1;
+
+  if (!dragging) return;
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+
+  yaw += dx * 0.005;
+  tilt = THREE.MathUtils.clamp(tilt - dy * 0.005, -TILT_CLAMP, TILT_CLAMP);
+
+  pointerDX = dx;
+  yawVel = dx * 0.005 / Math.max(1 / 240, (performance.now() - lastMoveTime) / 1000);
+  lastMoveTime = performance.now();
+}
+function onUp(e) {
+  if (!dragging) return;
+  dragging = false;
+  returning = true;
+  canvas.classList.remove('dragging');
+  // clamp the fling so release momentum stays graceful
+  yawVel = THREE.MathUtils.clamp(yawVel, -3, 3);
+  releaseTime = performance.now() / 1000;
+
+  // A near-stationary press over a card is a click → open its project.
+  if (view.mode === 'sphere' && e &&
+      Math.hypot(e.clientX - downX, e.clientY - downY) < 6) {
+    const card = cardAtScreen(e.clientX, e.clientY);
+    if (card) openProject(card);
+  }
+}
+
+canvas.addEventListener('pointerdown', onDown);
+window.addEventListener('pointermove', onMove);
+window.addEventListener('pointerup', onUp);
+canvas.addEventListener('pointerleave', () => { pointerNDC.set(-2, -2); });
+
+/* =========================================================
+   Project page: click a card → fly it into a detail layout
+   ========================================================= */
+// view.mode drives both the WebGL freeze and the DOM transition:
+//   sphere → p1 → relocate → textin → project → textout → relocateback → fadein → sphere
+const view = { mode: 'sphere', active: null, t0: 0, logoSnap: 0, startRect: null, finalRect: null, fly: null };
+
+const projectEl = document.getElementById('project');
+const flyer = document.getElementById('flyer');
+const projTitle = document.getElementById('projTitle');
+const root = document.documentElement;
+
+// Raycast a card under a screen point (respecting the inner photo region).
+function cardAtScreen(px, py) {
+  const ndc = new THREE.Vector2((px / VW) * 2 - 1, -(py / VH) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(cards.map(c => c.mesh));
+  const padU = CARD_PAD / (CARD_W + CARD_PAD * 2);
+  const padV = CARD_PAD / (CARD_H + CARD_PAD * 2);
+  for (const h of hits) {
+    const uv = h.uv;
+    if (uv && uv.x > padU && uv.x < 1 - padU && uv.y > padV && uv.y < 1 - padV) {
+      return cards.find(c => c.mesh === h.object);
+    }
+  }
+  return null;
+}
+
+// Project the (frozen) card's photo rectangle into CSS pixels.
+function projectCardRect(mesh) {
+  mesh.updateMatrixWorld();
+  const hw = CARD_W / 2, hh = CARD_H / 2;
+  const v = new THREE.Vector3();
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [x, y] of [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]]) {
+    v.set(x, y, 0).applyMatrix4(mesh.matrixWorld).project(camera);
+    const sx = (v.x * 0.5 + 0.5) * VW;
+    const sy = (-v.y * 0.5 + 0.5) * VH;
+    minX = Math.min(minX, sx); maxX = Math.max(maxX, sx);
+    minY = Math.min(minY, sy); maxY = Math.max(maxY, sy);
+  }
+  return { left: minX, top: minY, width: maxX - minX, height: maxY - minY };
+}
+
+// Measure the nav to derive paddings, then compute the final image rect.
+function computeLayout() {
+  const dr = document.querySelector('.nav__divider').getBoundingClientRect();
+
+  if (isMobile()) {
+    // Mobile: full-width image just below divider, text scrolls below.
+    const brandEl = document.querySelector('.nav__mobile-brand');
+    const pad = brandEl ? brandEl.getBoundingClientRect().left : 24;
+    const top = dr.bottom + 16;           // ~1rem below the hairline
+    const imgH = Math.round(VH * 0.55);  // ~55vh
+    const imgW = VW - pad * 2;
+    const imageRect = { left: pad, top, width: imgW, height: imgH };
+    root.style.setProperty('--proj-left', pad + 'px');
+    root.style.setProperty('--proj-top', top + 'px');
+    root.style.setProperty('--proj-img-h', imgH + 'px');
+    return imageRect;
+  }
+
+  // Desktop / tablet: two-column layout.
+  const ir = document.getElementById('navIndex').getBoundingClientRect();
+  const cr = document.getElementById('navContact').getBoundingClientRect();
+  const leftPad = ir.left;
+  const rightEdge = cr.right;
+  const pad = VW - rightEdge;
+  const top = dr.bottom + pad;
+  const bottom = VH - pad;
+  const imgLeft = VW * 0.52;
+  const imageRect = { left: imgLeft, top, width: rightEdge - imgLeft, height: bottom - top };
+  root.style.setProperty('--proj-left', leftPad + 'px');
+  root.style.setProperty('--proj-top', top + 'px');
+  root.style.setProperty('--proj-bottom', pad + 'px');
+  root.style.setProperty('--proj-col-w', (imgLeft - leftPad - 0.05 * VW) + 'px');
+  return imageRect;
+}
+
+function setRect(el, r) {
+  el.style.left = r.left + 'px';
+  el.style.top = r.top + 'px';
+  el.style.width = r.width + 'px';
+  el.style.height = r.height + 'px';
+}
+
+const FLY_EASE = 'cubic-bezier(.65,0,.35,1)';   // ease-in-out
+const SHADOW_FLAT = '0 0 0 rgba(42,37,32,0)';
+const SHADOW_CARD = '0 4px 20px rgba(42, 37, 32, 0.08)';
+
+// Animate the flyer rect (+ shadow alpha) from one rect to another, driven by
+// the main rAF loop (updateFlyer) so it stays in sync with the WebGL animation
+// and never depends on the CSS/WAAPI document timeline.
+function flyTo(from, to, durationMs, fromAlpha, toAlpha, onDone) {
+  view.fly = {
+    from, to, dur: durationMs / 1000, t0: performance.now() / 1000,
+    fromAlpha, toAlpha, onDone, active: true,
+  };
+}
+
+function updateFlyer(now) {
+  const f = view.fly;
+  if (!f || !f.active) return;
+  const p = THREE.MathUtils.clamp((now - f.t0) / f.dur, 0, 1);
+  const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; // ease-in-out
+  const L = f.from.left + (f.to.left - f.from.left) * e;
+  const T = f.from.top + (f.to.top - f.from.top) * e;
+  const W = f.from.width + (f.to.width - f.from.width) * e;
+  const H = f.from.height + (f.to.height - f.from.height) * e;
+  flyer.style.left = L + 'px';
+  flyer.style.top = T + 'px';
+  flyer.style.width = W + 'px';
+  flyer.style.height = H + 'px';
+  const a = f.fromAlpha + (f.toAlpha - f.fromAlpha) * e;
+  flyer.style.boxShadow = `0 4px 20px rgba(42, 37, 32, ${a})`;
+  if (p >= 1) { f.active = false; if (f.onDone) f.onDone(); }
+}
+
+function openProject(card) {
+  if (view.mode !== 'sphere') return;
+  view.active = card;
+  view.logoSnap = logoMesh ? logoMesh.material.opacity : 0;
+  // Freeze the sphere: snapshot every card's current pose.
+  for (const c of cards) { c.snapPos = c.pos.clone(); c.snapScale = c.scale; c.snapOpacity = c.opacity; }
+  // Phase 1 — clear the sphere (others + logo fade out; clicked card holds).
+  view.mode = 'p1';
+  view.t0 = performance.now() / 1000;
+  canvas.style.cursor = 'default';
+  const pd = PROJECT_DATA[cards.indexOf(card)];
+  projTitle.textContent = pd.title;
+  document.getElementById('projEyebrow').textContent = pd.eyebrow;
+  document.getElementById('projPara1').textContent = pd.para1;
+  document.getElementById('projPara2').textContent = pd.para2;
+  if (isMobile()) document.getElementById('projBackArrow').hidden = false;
+  setTimeout(startRelocate, 600);
+}
+
+function startRelocate() {
+  // Hand off from the WebGL card to the DOM image flyer at the exact same rect.
+  view.startRect = projectCardRect(view.active.mesh);
+  view.finalRect = computeLayout();
+  flyer.src = IMG(cards.indexOf(view.active));
+  flyer.style.objectFit = 'fill';     // matches the WebGL card; cover only at rest
+  setRect(flyer, view.startRect);
+  flyer.style.boxShadow = SHADOW_CARD;
+  flyer.hidden = false;
+  projectEl.classList.add('is-open');
+  view.mode = 'relocate';            // WebGL card now hidden; flyer is visible
+  // Step A — relocate to the right column over 1.0s ease-in-out, shadow fading out.
+  flyTo(view.startRect, view.finalRect, 1000, 0.08, 0, () => {
+    flyer.style.objectFit = 'cover';  // cover only at the final resting state
+    startTextIn();
+  });
+}
+
+function startTextIn() {
+  view.mode = 'textin';
+  projectEl.classList.add('in');
+  projectEl.setAttribute('aria-hidden', 'false');
+  setTimeout(() => { if (view.mode === 'textin') view.mode = 'project'; }, 900);
+}
+
+function closeProject() {
+  if (view.mode !== 'project' && view.mode !== 'textin') return;
+  view.mode = 'textout';
+  projectEl.classList.remove('in');
+  projectEl.classList.add('out');
+  setTimeout(startRelocateBack, 420);
+}
+
+function startRelocateBack() {
+  view.mode = 'relocateback';
+  flyer.style.objectFit = 'fill';     // un-crop before traveling back
+  // Shrink back to the original sphere card position over 0.8s, shadow returning.
+  flyTo(view.finalRect, view.startRect, 800, 0, 0.08, startFadeIn);
+}
+
+function startFadeIn() {
+  // Image is home: drop the flyer, fade the sphere + logo back in, resume orbit.
+  flyer.hidden = true;
+  document.getElementById('projBackArrow').hidden = true;
+  projectEl.scrollTop = 0; // reset mobile scroll position
+  projectEl.classList.remove('out', 'is-open');
+  projectEl.setAttribute('aria-hidden', 'true');
+  view.mode = 'fadein';
+  view.t0 = performance.now() / 1000;
+  setTimeout(() => {
+    view.mode = 'sphere';
+    view.active = null;
+    canvas.style.cursor = 'grab';
+  }, 520);
+}
+
+document.getElementById('navIndex').addEventListener('click', closeProject);
+document.getElementById('projBack').addEventListener('click', closeProject);
+document.getElementById('projBackArrow').addEventListener('click', closeProject);
+window.addEventListener('resize', () => { if (projectEl.classList.contains('is-open')) computeLayout(); });
+
+/* =========================================================
+   Mobile hamburger menu
+   ========================================================= */
+const hamburgerBtn = document.getElementById('hamburgerBtn');
+const mobileMenu   = document.getElementById('mobileMenu');
+let menuOpen = false;
+
+function toggleMenu(forceClose) {
+  menuOpen = forceClose === true ? false : !menuOpen;
+  hamburgerBtn.classList.toggle('is-open', menuOpen);
+  hamburgerBtn.setAttribute('aria-expanded', menuOpen ? 'true' : 'false');
+  mobileMenu.classList.toggle('is-open', menuOpen);
+  mobileMenu.setAttribute('aria-hidden', menuOpen ? 'false' : 'true');
+}
+
+hamburgerBtn.addEventListener('click', () => toggleMenu());
+
+// Tapping any mobile menu link closes the menu.
+mobileMenu.querySelectorAll('.mobile-menu__link').forEach(btn => {
+  btn.addEventListener('click', () => toggleMenu(true));
+});
+
+// Mobile INDEX also closes an open project.
+document.getElementById('mobileNavIndex').addEventListener('click', closeProject);
+
+/* =========================================================
+   Animation loop
+   ========================================================= */
+let startTime = 0;
+let releaseTime = -999;
+let prevT = 0;
+
+function tick(now) {
+  now /= 1000;
+  const dt = Math.min(0.05, now - (prevT || now));
+  prevT = now;
+  const elapsed = now - startTime;
+
+  /* --- rotation: idle / drag / momentum (frozen while a project is open) --- */
+  if (view.mode === 'sphere') {
+    if (dragging) {
+      // yaw/tilt already updated in onMove
+    } else if (returning) {
+      // friction-based ease-out, blending velocity back to idle over ~3s
+      const since = now - releaseTime;
+      const friction = Math.exp(-since * 1.6);
+      const blendedVel = THREE.MathUtils.lerp(IDLE_YAW_SPEED, yawVel, friction);
+      yaw += blendedVel * dt;
+      // ease tilt back to 0
+      tilt = THREE.MathUtils.lerp(tilt, 0, 1 - Math.exp(-dt * 1.2));
+      if (since > 3 && Math.abs(tilt) < 0.001) { returning = false; yawVel = IDLE_YAW_SPEED; }
+    } else {
+      yaw += IDLE_YAW_SPEED * dt;
+    }
+  }
+
+  rig.rotation.set(tilt + (isMobile() ? MOBILE_AXIS_TILT : 0), yaw, 0);
+  rig.updateMatrix();
+
+  /* --- hover detection --- */
+  let newHover = null;
+  if (view.mode === 'sphere' && pointerNDC.x > -1.5 && !dragging) {
+    raycaster.setFromCamera(pointerNDC, camera);
+    const hits = raycaster.intersectObjects(cards.map(c => c.mesh));
+    for (const h of hits) {
+      // restrict to the inner card region (ignore transparent shadow padding)
+      const uv = h.uv;
+      const padU = CARD_PAD / (CARD_W + CARD_PAD * 2);
+      const padV = CARD_PAD / (CARD_H + CARD_PAD * 2);
+      if (uv && uv.x > padU && uv.x < 1 - padU && uv.y > padV && uv.y < 1 - padV) {
+        newHover = cards.find(c => c.mesh === h.object);
+        break;
+      }
+    }
+  }
+
+  /* --- per-card placement --- */
+  for (const c of cards) {
+    // Transition / project mode: hold the pose frozen at click, drive opacity.
+    if (view.mode !== 'sphere') {
+      let op;
+      if (view.mode === 'p1') {
+        // Phase 1: others fade out over 0.5s; the clicked card holds.
+        const p = THREE.MathUtils.clamp((now - view.t0) / 0.5, 0, 1);
+        op = (c === view.active) ? c.snapOpacity : c.snapOpacity * (1 - p);
+      } else if (view.mode === 'fadein') {
+        // Return: every card fades back in over 0.5s.
+        const p = THREE.MathUtils.clamp((now - view.t0) / 0.5, 0, 1);
+        op = c.snapOpacity * p;
+      } else {
+        op = 0; // image lives in the DOM flyer during relocate/project/textout
+      }
+      c.opacity = op;
+      c.mesh.position.copy(c.snapPos);
+      c.mesh.scale.setScalar(c.snapScale * cardScaleFactor());
+      c.mesh.quaternion.copy(camera.quaternion);
+      c.mat.opacity = op;
+      continue;
+    }
+
+    // loading bloom
+    let appear = 1, appearScale = 1;
+    if (elapsed < c.appearStart + 0.6) {
+      const t = THREE.MathUtils.clamp((elapsed - c.appearStart) / 0.6, 0, 1);
+      const e = 1 - Math.pow(1 - t, 3); // easeOutCubic
+      appear = e;
+      appearScale = 0.7 + 0.3 * e;
+    }
+
+    // live orbital position
+    const orbital = c.base.clone().applyMatrix4(rig.matrix).multiplyScalar(sphereR);
+    orbital.y += Math.sin(elapsed * (Math.PI * 2 / BOB_PERIOD) + c.bobPhase) * BOB_AMP;
+
+    // hover enter/leave bookkeeping
+    const isHover = (c === newHover);
+    if (isHover && !c.hovered) { c.held.copy(orbital); }
+    c.hovered = isHover;
+
+    // target position
+    let target;
+    if (isHover) {
+      target = c.held.clone();
+      target.z += HOVER_FWD;
+    } else {
+      target = orbital;
+    }
+
+    // depth factor: 0 at the back of the sphere, 1 at the front (toward camera)
+    const depthT = THREE.MathUtils.clamp((target.z + sphereR) / (2 * sphereR), 0, 1);
+    const depthScale = DEPTH_SCALE_MIN + (DEPTH_SCALE_MAX - DEPTH_SCALE_MIN) * depthT;
+    const depthOpacity = DEPTH_OPACITY_MIN + (1 - DEPTH_OPACITY_MIN) * depthT;
+
+    const targetScale = depthScale * (isHover ? HOVER_SCALE : 1) * appearScale;
+    // hovered card is brought forward and held fully opaque
+    const targetOpacity = appear * (isHover ? 1 : depthOpacity);
+
+    // smooth follow (≈0.4s in / 0.6s out feel)
+    const k = isHover ? (1 - Math.exp(-dt / 0.12)) : (1 - Math.exp(-dt / 0.16));
+    if (c.pos.lengthSq() === 0) { c.pos.copy(target); c.scale = targetScale; c.opacity = targetOpacity; } // first frame
+    c.pos.lerp(target, k);
+    c.scale += (targetScale - c.scale) * k;
+    c.opacity += (targetOpacity - c.opacity) * k;
+
+    c.mesh.position.copy(c.pos);
+    c.mesh.scale.setScalar(c.scale * cardScaleFactor());
+    c.mesh.quaternion.copy(camera.quaternion); // billboard
+    c.mat.opacity = c.opacity;
+
+    // swap shadow texture on hover
+    const wantTex = isHover ? c.hoverTex : c.idleTex;
+    if (wantTex && c.mat.map !== wantTex) { c.mat.map = wantTex; c.mat.needsUpdate = true; }
+  }
+
+  /* --- logo (fades out in Phase 1, back in on return) --- */
+  if (logoMesh) {
+    logoMesh.quaternion.copy(camera.quaternion);
+    if (view.mode === 'sphere') {
+      const lt = THREE.MathUtils.clamp((elapsed - 0.55) / 1.0, 0, 1);
+      logoMesh.material.opacity = lt;
+    } else if (view.mode === 'p1') {
+      const p = THREE.MathUtils.clamp((now - view.t0) / 0.5, 0, 1);
+      logoMesh.material.opacity = view.logoSnap * (1 - p);
+    } else if (view.mode === 'fadein') {
+      const p = THREE.MathUtils.clamp((now - view.t0) / 0.5, 0, 1);
+      logoMesh.material.opacity = view.logoSnap * p;
+    } else {
+      logoMesh.material.opacity = 0;
+    }
+  }
+
+  /* --- DOM image flyer (project transition), driven off this same clock --- */
+  updateFlyer(now);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+
+build();
+</script>
+</body>
+</html>
